@@ -55,6 +55,9 @@ repositories {
     }
     maven {
         url = uri("https://maven.pkg.github.com/${System.getenv('GITHUB_REPOSITORY') ?: 'Bitsea/Occtet-Curator'}")
+        content {
+            includeGroup 'eu.occtet.boc'
+        }
         credentials {
             username = project.findProperty('githubUsername') ?: System.getenv('GITHUB_ACTOR')
             password = project.findProperty('githubToken') ?: System.getenv('GITHUB_TOKEN')

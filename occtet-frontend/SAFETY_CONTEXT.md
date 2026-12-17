@@ -39,12 +39,30 @@ single-assessment persistence needed by the importer.
 
 ## Verification
 
-With JDK 21 and the local common libraries installed as described in the project
-README, run from `occtet-frontend`:
+Use JDK 21, Maven, and a supported Node.js installation that includes both npm
+and npx (verified with Node 22.14.0 and pnpm 9.15.9). Build the frontend's
+snapshot dependencies from the repository root first:
+
+```powershell
+mvn -f occtet-nats/pom.xml -pl occtet-common,occtet-ort-client -am install
+```
+
+Then run from `occtet-frontend`:
 
 ```powershell
 .\gradlew.bat test --tests '*SafetyContext*'
 ```
+
+For Java-only unit tests, the UI bundle tasks can be omitted:
+
+```powershell
+.\gradlew.bat test --tests '*SafetyContext*' -x vaadinPrepareFrontend -x vaadinBuildFrontend
+```
+
+The GitHub Maven repository is scoped to `eu.occtet.boc`; public dependencies
+resolve through the public repositories without GitHub credentials. Local
+snapshot builds must use the same Maven local repository as Gradle's
+`mavenLocal()` (or pass the same `-Dmaven.repo.local=...` to both tools).
 
 Frontend startup also requires the project's configured database and supporting
 services. Passing unit tests alone does not verify application startup.
