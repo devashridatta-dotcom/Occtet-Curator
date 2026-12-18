@@ -33,6 +33,36 @@ class SafetyContextImportServiceTest {
     private final SafetyContextImportService importer = new SafetyContextImportService(service);
 
     @Test
+    void fileImportIsScopedToSelectedComponentAndPreservesUnicode() {
+        SafetyContext saved = new SafetyContext();
+        when(service.createSafetyContext(any(SafetyContextInput.class), eq(7L))).thenReturn(saved);
+        byte[] file = ("\uFEFF" + """
+                {"purl":"pkg:generic/example@1","safetyRelevant":false,"rationale":"Prüfung"}
+                """).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        assertSame(saved, importer.importFile(file, 7L));
+        ArgumentCaptor<SafetyContextInput> input = ArgumentCaptor.forClass(SafetyContextInput.class);
+        verify(service).createSafetyContext(input.capture(), eq(7L));
+        assertEquals(Boolean.FALSE, input.getValue().safetyRelevant());
+        assertEquals("Prüfung", input.getValue().rationale());
+        verify(service, never()).createSafetyContext(any(SafetyContextInput.class));
+    }
+
+    @Test
+    void invalidFilesNeverReachPersistence() {
+        for (byte[] file : new byte[][] {null, new byte[0],
+                new byte[SafetyContextImportService.MAX_FILE_SIZE + 1],
+                {(byte) 0xC3, (byte) 0x28}}) {
+            assertThrows(IllegalArgumentException.class, () -> importer.importFile(file, 7L));
+        }
+        for (String json : new String[] {"null", "[]", "{} {}", "{", "{\"typo\":true}",
+                "{\"safetyRelevant\":true,\"safetyRelevant\":false}"}) {
+            assertThrows(IllegalArgumentException.class, () -> importer.importFile(
+                    json.getBytes(java.nio.charset.StandardCharsets.UTF_8), 7L));
+        }
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void importsExamplePayload() {
         SafetyContext saved = new SafetyContext();
         when(service.createSafetyContext(any(SafetyContextInput.class))).thenReturn(saved);

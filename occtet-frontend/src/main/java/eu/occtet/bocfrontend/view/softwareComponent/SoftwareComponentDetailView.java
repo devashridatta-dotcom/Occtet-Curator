@@ -32,6 +32,7 @@ import eu.occtet.bocfrontend.dao.ProjectRepository;
 import eu.occtet.bocfrontend.entity.*;
 import eu.occtet.bocfrontend.factory.CuratorTaskFactory;
 import eu.occtet.bocfrontend.service.CuratorTaskService;
+import eu.occtet.bocfrontend.service.SafetyContextImportService;
 import eu.occtet.bocfrontend.view.dialog.AddCopyrightDialog;
 import eu.occtet.bocfrontend.view.dialog.AddLicenseDialog;
 import eu.occtet.bocfrontend.view.dialog.CreateCopyrightForSoftwareComponentDialog;
@@ -39,13 +40,16 @@ import eu.occtet.bocfrontend.view.dialog.CreateLicenseDialog;
 import eu.occtet.bocfrontend.view.main.MainView;
 import eu.occtet.bocfrontend.view.vulnerability.VulnerabilityDetailView;
 import io.jmix.core.Messages;
+import io.jmix.core.EntityStates;
 import io.jmix.flowui.DialogWindows;
 import io.jmix.flowui.Notifications;
 import io.jmix.flowui.UiComponents;
 import io.jmix.flowui.component.grid.DataGrid;
+import io.jmix.flowui.component.upload.FileUploadField;
 import io.jmix.flowui.kit.component.button.JmixButton;
 import io.jmix.flowui.kit.component.dropdownbutton.DropdownButtonItem;
 import io.jmix.flowui.model.CollectionContainer;
+import io.jmix.flowui.model.CollectionLoader;
 import io.jmix.flowui.model.DataContext;
 import io.jmix.flowui.view.*;
 import org.apache.logging.log4j.LogManager;
@@ -56,6 +60,7 @@ import org.springframework.beans.factory.annotation.Value;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.NoSuchElementException;
 
 import static com.vaadin.flow.component.notification.Notification.Position.TOP_CENTER;
 
@@ -68,6 +73,17 @@ public class SoftwareComponentDetailView extends StandardDetailView<SoftwareComp
 
 
     private static final Logger log = LogManager.getLogger(SoftwareComponentDetailView.class);
+
+    @ViewComponent
+    private FileUploadField safetyContextFile;
+    @ViewComponent
+    private JmixButton importSafetyContext;
+    @ViewComponent
+    private CollectionLoader<SafetyContext> safetyContextsDl;
+    @Autowired
+    private SafetyContextImportService safetyContextImporter;
+    @Autowired
+    private EntityStates entityStates;
 
     @ViewComponent
     private CollectionContainer<SoftwareComponentLicenseUsage> licenseDc;
@@ -123,6 +139,34 @@ public class SoftwareComponentDetailView extends StandardDetailView<SoftwareComp
         licenseDc.setItems(softwareComponent.getUsageLicenses());
         copyrightDc.setItems(softwareComponent.getCopyrights());
 
+        boolean saved = !entityStates.isNew(softwareComponent);
+        safetyContextFile.setEnabled(saved);
+        importSafetyContext.setEnabled(saved);
+
+    }
+
+    @Subscribe(id = "importSafetyContext", subject = "clickListener")
+    public void onImportSafetyContextClick(ClickEvent<JmixButton> event) {
+        if (entityStates.isNew(getEditedEntity()) || dataContext.hasChanges()) {
+            notifications.create(messages.getMessage(getClass(), "safetyContext.saveFirst"))
+                    .withThemeVariant(NotificationVariant.LUMO_ERROR).show();
+            return;
+        }
+        try {
+            safetyContextImporter.importFile(safetyContextFile.getValue(), getEditedEntity().getId());
+        } catch (IllegalArgumentException | NoSuchElementException e) {
+            notifications.create(messages.getMessage(getClass(), "safetyContext.importFailed"), e.getMessage())
+                    .withThemeVariant(NotificationVariant.LUMO_ERROR).show();
+            return;
+        } catch (RuntimeException e) {
+            log.error("Safety context file import failed for component {}", getEditedEntity().getId(), e);
+            notifications.create(messages.getMessage(getClass(), "safetyContext.importFailed"))
+                    .withThemeVariant(NotificationVariant.LUMO_ERROR).show();
+            return;
+        }
+        safetyContextFile.clear();
+        safetyContextsDl.load();
+        infoMessage(messages.getMessage(getClass(), "safetyContext.imported"));
     }
 
     /**

@@ -1,0 +1,9 @@
+{
+  "purl": "pkg:maven/org.slf4j/slf4j-api@2.0.13",
+  "safetyRelevant": true,
+  "safetyCategory": "control-system",
+  "assuranceLevel": "DAL-A",
+  "rationale": "Illustrative externally authored assessment; replace with reviewed component-specific evidence.",
+  "source": "manual review",
+  "sourceDocument": "assessment.json"
+}

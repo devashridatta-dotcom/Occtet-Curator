@@ -1,12 +1,35 @@
 # Safety Context proof of concept
 
-The frontend accepts one explicitly supplied assessment through
-`SafetyContextImportService.importJson`. It validates the JSON, resolves exactly
+## Importing a JSON file
+
+Open a saved Software Component, select the General Information tab, choose a
+JSON file under Safety Context, and click **Import safety context**. The file
+must contain one assessment object matching the component's saved PURL. Files
+must be UTF-8 and no larger than 1 MiB. A sample is available in
+`examples/safety-context.json`; replace its PURL with your component's PURL.
+
+Successful imports are saved immediately and refresh the Safety Context list.
+Closing the component view does not undo an imported assessment. Save any
+component changes and reopen the view before importing. Malformed JSON and
+PURL mismatches are rejected without creating an assessment. Re-importing a
+valid file appends another assessment; this PoC does not deduplicate imports.
+
+This uses the existing component-level PoC format. Product/baseline scoping and
+the proposed versioned exchange schema remain future work. There is no REST
+endpoint, automatic synchronization, or NATS import worker in this phase.
+
+## Service behavior
+
+The stand-alone `SafetyContextImportService.importJson` method validates one
+explicitly supplied assessment and resolves exactly
 one accessible SoftwareComponent by PURL, and persists the assessment through
 Jmix repositories and DataManager under the caller's access constraints.
 Existing assessments are preserved. An ambiguous PURL is rejected rather than
 attaching an assessment to an arbitrary component. Updates require an existing
 context ID and replace all assessment fields, including optional fields.
+
+File imports instead use the explicitly selected saved component ID and verify
+its stored PURL. Another component with the same PURL cannot redirect the import.
 
 Example input:
 

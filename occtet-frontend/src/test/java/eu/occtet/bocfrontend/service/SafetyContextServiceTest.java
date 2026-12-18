@@ -157,6 +157,35 @@ class SafetyContextServiceTest {
         verify(contexts, never()).save(any(SafetyContext.class));
     }
 
+    @Test
+    void selectedComponentImportDoesNotUseAnAmbiguousGlobalPurlLookup() {
+        component.setPurl(PURL);
+        when(components.findById(7L)).thenReturn(Optional.of(component));
+        SafetyContext imported = service.createSafetyContext(input(false), 7L);
+        assertSame(component, imported.getSoftwareComponent());
+        assertEquals(Boolean.FALSE, imported.getSafetyRelevant());
+        verify(components, never()).findByPurl(any());
+        verify(contexts).save(imported);
+    }
+
+    @Test
+    void mismatchedSelectedComponentDoesNotPersist() {
+        component.setPurl("pkg:generic/other@1");
+        when(components.findById(7L)).thenReturn(Optional.of(component));
+        assertThrows(IllegalArgumentException.class, () -> service.createSafetyContext(input(true), 7L));
+        verifyNoInteractions(dataManager);
+        verify(contexts, never()).save(any(SafetyContext.class));
+    }
+
+    @Test
+    void missingOrInaccessibleSelectedComponentDoesNotPersist() {
+        when(components.findById(7L)).thenReturn(Optional.empty());
+        assertThrows(NoSuchElementException.class, () -> service.createSafetyContext(input(true), 7L));
+        assertThrows(IllegalArgumentException.class, () -> service.createSafetyContext(input(true), null));
+        verifyNoInteractions(dataManager);
+        verify(contexts, never()).save(any(SafetyContext.class));
+    }
+
     private static SafetyContextInput input(Boolean relevant) {
         return new SafetyContextInput(PURL, relevant, null, null, null, null, null);
     }

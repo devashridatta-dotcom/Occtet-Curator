@@ -78,6 +78,13 @@
                         <checkbox id="licenseAICurated" property="licenseAiControlled" label="msg://licenseAiControlled"/>
                     </formLayout>
                     <h4 text="msg://safetyContext.heading"/>
+                    <span text="msg://safetyContext.importHelp"/>
+                    <hbox alignItems="END">
+                        <fileUploadField id="safetyContextFile" fileNameVisible="true"
+                                         acceptedFileTypes=".json,application/json" maxFileSize="1048576"
+                                         label="msg://safetyContext.file"/>
+                        <button id="importSafetyContext" text="msg://safetyContext.import" icon="UPLOAD"/>
+                    </hbox>
                     <dataGrid id="safetyContextsDataGrid" dataContainer="safetyContextsDc"
                               width="100%" height="14em" classNames="occtet-grid">
                         <columns resizable="true">

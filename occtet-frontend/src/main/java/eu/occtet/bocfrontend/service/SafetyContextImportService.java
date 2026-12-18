@@ -27,9 +27,14 @@ import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import eu.occtet.bocfrontend.entity.SafetyContext;
 import org.springframework.stereotype.Service;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.StandardCharsets;
 
 @Service
 public class SafetyContextImportService {
+
+    public static final int MAX_FILE_SIZE = 1024 * 1024;
 
     private final SafetyContextService safetyContextService;
     private final ObjectReader reader = JsonMapper.builder()
@@ -46,6 +51,25 @@ public class SafetyContextImportService {
 
     /** Imports one JSON object as a new context; existing contexts are preserved. */
     public SafetyContext importJson(String json) {
+        return safetyContextService.createSafetyContext(parseJson(json));
+    }
+
+    /** One explicit file import, scoped to the component selected in the UI. */
+    public SafetyContext importFile(byte[] content, Long componentId) {
+        if (content == null || content.length == 0 || content.length > MAX_FILE_SIZE) {
+            throw new IllegalArgumentException("Select a non-empty JSON file no larger than 1 MiB");
+        }
+        String json;
+        try {
+            json = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(content)).toString();
+        } catch (CharacterCodingException e) {
+            throw new IllegalArgumentException("The file must contain UTF-8 JSON", e);
+        }
+        if (json.startsWith("\uFEFF")) json = json.substring(1);
+        return safetyContextService.createSafetyContext(parseJson(json), componentId);
+    }
+
+    private SafetyContextInput parseJson(String json) {
         if (json == null || json.isBlank()) {
             throw new IllegalArgumentException("Safety context JSON is required");
         }
@@ -55,6 +79,7 @@ public class SafetyContextImportService {
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException("Invalid safety context JSON", e);
         }
-        return safetyContextService.createSafetyContext(input);
+        if (input == null) throw new IllegalArgumentException("A safety context JSON object is required");
+        return input;
     }
 }
