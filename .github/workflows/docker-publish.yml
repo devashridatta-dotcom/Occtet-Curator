@@ -62,14 +62,27 @@ jobs:
       - name: Build all occtet-nats modules
         run: |
           cd occtet-nats
-          mvn clean package -DskipTests
+          mvn clean install -DskipTests
 
       - name: Publish to GitHub Packages
+        if: github.event_name != 'pull_request'
         run: |
           cd occtet-nats
-          mvn deploy -DskipTests -DaltDeploymentRepository=github::default::https://maven.pkg.github.com/${{ github.repository }}
+          mvn deploy -DskipTests -DaltDeploymentRepository=github::https://maven.pkg.github.com/${{ github.repository }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Transfer this run's frontend dependencies without requiring registry writes.
+      - name: Upload local Maven dependencies
+        uses: actions/upload-artifact@v4
+        with:
+          name: occtet-maven-dependencies
+          path: |
+            ~/.m2/repository/eu/occtet/boc/occtet-nats-parent/
+            ~/.m2/repository/eu/occtet/boc/occtet-common/
+            ~/.m2/repository/eu/occtet/boc/occtet-ort-client/
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Upload occtet-nats artifacts
         uses: actions/upload-artifact@v4
@@ -103,6 +116,12 @@ jobs:
 
       - name: Make gradlew executable
         run: chmod +x occtet-frontend/gradlew
+
+      - name: Download local Maven dependencies
+        uses: actions/download-artifact@v4
+        with:
+          name: occtet-maven-dependencies
+          path: ~/.m2/repository/eu/occtet/boc
 
       - name: Build with Gradle
         run: |
@@ -215,6 +234,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
@@ -242,13 +262,12 @@ jobs:
           echo "=== Looking for JARs in context ==="
           find ${{ matrix.context }} -name "*.jar" -type f || echo "No JARs found"
 
-      - name: Build and push Docker image
+      - name: Build Docker image and publish outside pull requests
         uses: docker/build-push-action@v5
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
-          # push: ${{ github.event_name != 'pull_request' }}
-          push: true
+          push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -256,4 +275,5 @@ jobs:
           platforms: linux/amd64
 
       - name: Image digest
+        if: github.event_name != 'pull_request'
         run: echo "Image published at ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/${{ matrix.name }}"
